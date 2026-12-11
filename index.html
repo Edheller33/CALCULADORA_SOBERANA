@@ -10,6 +10,7 @@
   <meta name="description" content="CALC_SOBER — Suite profesional offline-first de 19 calculadoras científicas, financieras, convertidores y herramientas de uso diario." />
   <title>CALC_SOBER — Suite PWA Todo en Uno</title>
   <link rel="manifest" href="manifest.webmanifest">
+  <script>window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();window.__ip=e});</script>
   <link rel="icon" href="icon-192.png">
 
   <!-- Tailwind CSS -->
@@ -69,7 +70,7 @@
       border-radius: 9999px;
     }
     .calc-key {
-      min-height: 52px;
+      min-height: clamp(40px, 6.6vh, 54px);
       touch-action: manipulation;
       user-select: none;
       transition: transform 0.08s cubic-bezier(0.2, 0, 0, 1), background-color 0.12s ease;
@@ -130,7 +131,7 @@
        CABECERA PERSISTENTE (ARQUITECTURA ONE UI / ACCESOS RÁPIDOS)
        ===================================================================== -->
   <header class="sticky top-0 z-40 bg-white/90 dark:bg-sober-bg/90 backdrop-blur-md border-b border-zinc-200 dark:border-sober-border px-3 py-2.5">
-    <div class="max-w-2xl mx-auto flex items-center justify-between gap-2">
+    <div class="max-w-2xl mx-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
       <!-- Marca & Estado Offline/PWA -->
       <div class="flex items-center gap-2 min-w-0">
         <button id="btn-home" title="Volver a Calculadora Principal" class="flex items-center gap-2 text-left focus:outline-none group">
@@ -150,7 +151,7 @@
       </div>
 
       <!-- Barra de Acciones Rápidas (Ingeniería, Unidades, Historial, Catálogo 18, Tema) -->
-      <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+      <div class="flex items-center gap-1 sm:gap-1.5 w-full sm:w-auto justify-between sm:justify-end">
         <!-- Botón Ingeniería / Científica -->
         <button id="btn-toggle-sci" title="Alternar Calculadora de Ingeniería / Científica" aria-label="Calculadora de Ingeniería"
           class="p-2.5 rounded-xl border border-zinc-200 dark:border-sober-border bg-zinc-100 dark:bg-sober-card text-zinc-700 dark:text-zinc-200 hover:border-emerald-500/50 active:scale-95 transition">
@@ -390,6 +391,7 @@
         </button>
       </div>
       <div class="px-4 pt-3 flex gap-2 flex-wrap text-xs font-bold">
+        <button id="opt-install" class="chip" style="background:#059669;color:#fff">📲 Instalar app</button>
         <button id="opt-ws" class="chip">🗒️ Área de trabajo</button><button id="opt-backup" class="chip">⬇ Respaldar</button>
         <label class="chip">⬆ Restaurar<input id="opt-restore" type="file" accept=".json" hidden></label>
         <button id="opt-wake" class="chip">☀ Pantalla encendida</button><button id="opt-vib" class="chip">📳 Vibración</button>
@@ -2741,6 +2743,13 @@
       const $ = id => document.getElementById(id);
       Workspace.init();
       const openWs = () => { $('drawer-modal').classList.add('hidden'); Workspace.open(); };
+      const inst = $('opt-install');
+      if (matchMedia('(display-mode: standalone)').matches) inst.hidden = true;
+      window.addEventListener('appinstalled', () => { inst.hidden = true; showToast('App instalada'); });
+      inst.onclick = async () => {
+        if (window.__ip) { window.__ip.prompt(); await window.__ip.userChoice; window.__ip = null; }
+        else showToast('Menú ⋮ del navegador → Instalar app / Agregar a pantalla de inicio');
+      };
       $('nav-ws').onclick = $('opt-ws').onclick = openWs;
       $('opt-backup').onclick = () => {
         const data = {};
