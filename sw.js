@@ -1,20 +1,45 @@
-const C = 'calc-sober-v4';
+const CACHE = 'popcalc-v1';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
-self.addEventListener('install', e => e.waitUntil(caches.open(C).then(async c => {
-  await c.addAll(CORE);
-  await c.add(new Request('https://cdn.tailwindcss.com', { mode: 'no-cors' })).catch(() => {});
-}).then(() => self.skipWaiting())));
-self.addEventListener('activate', e => e.waitUntil(caches.keys()
-  .then(k => Promise.all(k.filter(n => n.startsWith('calc-sober') && n !== C).map(n => caches.delete(n))))
-  .then(() => self.clients.claim())));
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', e => {
+  e.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
 self.addEventListener('fetch', e => {
-  const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.hostname === 'open.er-api.com') return;
-  e.respondWith(caches.match(e.request).then(hit => {
-    const net = fetch(e.request).then(r => {
-      if (r.ok || r.type === 'opaque') { const copy = r.clone(); caches.open(C).then(c => c.put(e.request, copy)); }
-      return r;
-    }).catch(() => hit || Response.error());
-    return hit || net;
-  }));
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+  if (url.hostname === 'open.er-api.com') return; // tasas en vivo: siempre red
+
+  // Páginas: red primero (para recibir actualizaciones), caché si no hay internet
+  if (req.mode === 'navigate') {
+    e.respondWith(
+      fetch(req).then(r => {
+        const copy = r.clone();
+        caches.open(CACHE).then(c => c.put('./index.html', copy));
+        return r;
+      }).catch(() => caches.match('./index.html'))
+    );
+    return;
+  }
+
+  // Resto (fuentes, iconos): caché y actualiza en segundo plano
+  e.respondWith(
+    caches.match(req).then(hit => {
+      const net = fetch(req).then(r => {
+        if (r && (r.ok || r.type === 'opaque')) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
+        return r;
+      }).catch(() => hit);
+      return hit || net;
+    })
+  );
 });

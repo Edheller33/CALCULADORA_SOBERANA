@@ -6,7 +6,11 @@
   <meta name="theme-color" content="#FFB703" id="meta-theme-color" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <title>PopCalc — Calculadora 3D + Suite 19</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -346,6 +350,9 @@
         <button class="icon-btn" id="btn-convert" title="Conversor y 19 Calculadoras" aria-label="Conversor">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 6v4M10 6v2M14 6v4M18 6v2"/></svg>
         </button>
+        <button class="icon-btn" id="btn-install" title="Instalar la aplicación" aria-label="Instalar aplicación" style="display:none">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M5 16v3a2 2 0 002 2h10a2 2 0 002-2v-3"/></svg>
+        </button>
         <button class="icon-btn" id="btn-settings" title="Aspectos y ajustes" aria-label="Ajustes">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h12M20 17h0"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="17" r="2"/></svg>
         </button>
@@ -470,6 +477,10 @@
         <button class="icon-btn" data-close="sheet-settings">✕</button>
       </div>
       <div class="sheet-body">
+        <div id="install-box" style="display:none">
+          <div class="section-label">Aplicación</div>
+          <button class="btn-wide" id="btn-install-2" type="button" style="margin-top:0">⬇ Descargar / instalar la app</button>
+        </div>
         <div class="section-label">Paquete de sonido</div>
         <div class="seg-row" id="sound-selector">
           <button class="seg-btn active" data-sound="pop">Pop</button>
@@ -782,7 +793,8 @@
       let pressTimer=null;
       $('result-stage').addEventListener('pointerdown',()=>{ pressTimer=setTimeout(()=>{ const txt=$('result-3d').textContent; navigator.clipboard?.writeText(txt).catch(()=>{}); showToast(`Copiado: ${txt}`); playSound('eq'); },520); });
       ['pointerup','pointerleave','pointercancel'].forEach(ev=>$('result-stage').addEventListener(ev,()=>clearTimeout(pressTimer)));
-      function showToast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),1800); }
+      let toastT = 0;
+      function showToast(msg, ms){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'), typeof ms==='number'?ms:1800); }
 
       const SKINS = [
         {id:'marigold',name:'Marigold',bg:'#FFB703',fg:'#1A1200',meta:'#FFB703'},
@@ -2746,7 +2758,32 @@ const ToolRenderers = {
         const label = btn.textContent; let t = 0;
         btn.addEventListener('click', () => { if (t) { clearTimeout(t); t = 0; btn.textContent = label; fn(); return; } btn.textContent = 'Toca otra vez para confirmar'; t = setTimeout(() => { t = 0; btn.textContent = label; }, 3000); });
       }
+      /* ---------- Instalación como app (PWA) ---------- */
+      function initInstall() {
+        let deferred = null;
+        const standalone = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        const btn1 = $('btn-install'), btn2 = $('btn-install-2'), box = $('install-box');
+        const show = on => { btn1.style.display = on ? '' : 'none'; box.style.display = on ? 'block' : 'none'; };
+        if ('serviceWorker' in navigator) { window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {})); }
+        if (standalone()) return;
+        show(true);
+        window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; });
+        window.addEventListener('appinstalled', () => { deferred = null; show(false); showToast('App instalada'); });
+        const go = async () => {
+          if (deferred) {
+            deferred.prompt();
+            try { await deferred.userChoice; } catch {}
+            deferred = null; return;
+          }
+          const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+          showToast(ios
+            ? 'En Safari: botón Compartir → "Agregar a pantalla de inicio"'
+            : 'Menú ⋮ del navegador → "Instalar app" o "Agregar a pantalla de inicio". Si no aparece, usa Chrome.', 7000);
+        };
+        btn1.addEventListener('click', go); btn2.addEventListener('click', go);
+      }
       function initWorkbench() {
+        initInstall();
         applyPrefs(); initFX(); buildPrefsUI(); enhanceHomeIcons(); initWorkspace(); Notes.init();
         if (prefs.homeIcon !== 0) applyFavicon(homeSpec(prefs.homeIcon));
       }
